@@ -1,0 +1,2395 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VOYAGE | 米色簡約出國旅遊行程協作手帳</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        beige: {
+                            bg: '#F8F5F0',
+                            card: '#FFFFFF',
+                            border: '#E6DFD3',
+                            soft: '#EFECE6',
+                            text: '#3D352E',
+                            muted: '#8C7F73',
+                            accent: '#B08968',
+                            accentDark: '#967254',
+                            accentLight: '#F3ECE4'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #EFECE6;
+            color: #3D352E;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        /* 隱藏橫向捲軸但保留滑動體驗 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .pb-safe {
+            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+        }
+        .bottom-nav-safe {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .warm-shadow {
+            box-shadow: 0 4px 20px -2px rgba(61, 53, 46, 0.06);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-beige-accent selection:text-white">
+
+    <!-- 手機版優先置中容器 (Max-width 480px) -->
+    <div id="app" class="max-w-[480px] mx-auto min-h-screen bg-beige-bg relative flex flex-col border-x border-beige-border shadow-xl">
+
+        <!-- ==================== 頂部共用狀態列 ==================== -->
+        <header class="sticky top-0 z-30 bg-beige-bg/95 backdrop-blur-md border-b border-beige-border px-4 py-3 flex items-center justify-between gap-2">
+            <!-- 行程標題 (可點擊修改) -->
+            <div onclick="editTripTitle()" class="flex items-center gap-2.5 min-w-0 cursor-pointer group flex-1">
+                <div class="w-9 h-9 rounded-2xl bg-beige-accent text-white flex items-center justify-center shrink-0 shadow-sm group-hover:bg-beige-accentDark transition">
+                    <i data-lucide="compass" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1">
+                        <h1 id="header-trip-title" class="font-bold text-sm text-beige-text truncate">東京五天四夜秋日漫遊</h1>
+                        <i data-lucide="pencil" class="w-3 h-3 text-beige-muted shrink-0"></i>
+                    </div>
+                    <p id="header-trip-dates" class="text-[11px] text-beige-muted truncate">2026-11-10 ~ 2026-11-14</p>
+                </div>
+            </div>
+
+            <!-- 房間代碼 & 雲端同步狀態按鈕 -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openRoomModal()" title="切換房間或分享連結" class="flex items-center gap-1 bg-white border border-beige-border hover:border-beige-accent px-2.5 py-1.5 rounded-full text-xs font-medium text-beige-text warm-shadow transition active:scale-95">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-beige-accent"></i>
+                    <span id="header-room-code" class="font-mono font-bold text-beige-text">TRIP26</span>
+                </button>
+
+                <button onclick="openCloudModal()" title="雲端同步連線設定" class="flex items-center gap-1.5 bg-white border border-beige-border hover:border-beige-accent px-2.5 py-1.5 rounded-full text-[11px] font-semibold warm-shadow transition active:scale-95">
+                    <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="sync-label" class="text-beige-text">本地</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Toast 訊息通知區 -->
+        <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 w-[90%] max-w-[420px]"></div>
+
+        <!-- ==================== 主內容捲動區塊 ==================== -->
+        <main class="flex-1 px-4 pt-4 pb-safe overflow-x-hidden">
+
+            <!-- ==================== 分頁 1：航班 (去回程日期全站連動) ==================== -->
+            <section id="tab-flights" class="tab-content space-y-4 animate-fade-in">
+                <!-- 登機證視覺摘要卡 -->
+                <div class="bg-white rounded-3xl border border-beige-border warm-shadow overflow-hidden">
+                    <div class="bg-beige-accent text-white px-5 py-3 flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="plane" class="w-4 h-4"></i>
+                            <span class="text-xs font-bold tracking-wider uppercase">FLIGHT ITINERARY</span>
+                        </div>
+                        <span id="trip-duration-badge" class="text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">5 天 4 夜</span>
+                    </div>
+
+                    <div class="p-5 space-y-4">
+                        <!-- 去程顯示 -->
+                        <div class="border-b border-dashed border-beige-border pb-4 space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <span class="text-[11px] font-bold text-beige-accent bg-beige-accentLight px-2 py-0.5 rounded-md">去程 OUTBOUND · Day 1</span>
+                                <span id="view-out-airline" class="text-xs font-mono font-bold text-beige-text">星宇航空 JX800</span>
+                            </div>
+                            <div class="flex justify-between items-baseline pt-1">
+                                <div>
+                                    <div id="view-out-date" class="text-sm font-bold text-beige-text">2026-11-10 (二)</div>
+                                    <div id="view-out-airport" class="text-xs text-beige-muted mt-0.5">桃園 TPE ➔ 成田 NRT</div>
+                                </div>
+                                <div class="text-right">
+                                    <div id="view-out-time" class="text-base font-bold font-mono text-beige-accent">08:30 - 12:45</div>
+                                    <div id="view-out-note" class="text-[11px] text-beige-muted">第一航廈 / 提前2.5小時報到</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 回程顯示 -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <span class="text-[11px] font-bold text-beige-accent bg-beige-accentLight px-2 py-0.5 rounded-md">回程 INBOUND · 最終日</span>
+                                <span id="view-in-airline" class="text-xs font-mono font-bold text-beige-text">星宇航空 JX801</span>
+                            </div>
+                            <div class="flex justify-between items-baseline pt-1">
+                                <div>
+                                    <div id="view-in-date" class="text-sm font-bold text-beige-text">2026-11-14 (六)</div>
+                                    <div id="view-in-airport" class="text-xs text-beige-muted mt-0.5">成田 NRT ➔ 桃園 TPE</div>
+                                </div>
+                                <div class="text-right">
+                                    <div id="view-in-time" class="text-base font-bold font-mono text-beige-accent">14:00 - 16:45</div>
+                                    <div id="view-in-note" class="text-[11px] text-beige-muted">第二航廈 / 免稅店最後採買</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 編輯航班與連動日期表單 -->
+                <div class="bg-white rounded-3xl p-5 border border-beige-border warm-shadow space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-bold text-sm flex items-center gap-1.5">
+                            <i data-lucide="calendar-cog" class="w-4 h-4 text-beige-accent"></i>
+                            編輯航班與自動連動日期
+                        </h2>
+                    </div>
+
+                    <!-- 去程表單 -->
+                    <div class="bg-beige-bg rounded-2xl p-3.5 border border-beige-border space-y-2.5">
+                        <span class="text-xs font-bold text-beige-accent block">✈️ 去程航班資訊</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] text-beige-muted mb-1">航空公司與代號</label>
+                                <input type="text" id="in-out-airline" placeholder="星宇航空 JX800" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs font-medium focus:outline-none focus:border-beige-accent">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-beige-muted mb-1">去程日期 (Day 1)</label>
+                                <input type="date" id="in-out-date" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs font-medium focus:outline-none focus:border-beige-accent">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] text-beige-muted mb-1">起降機場</label>
+                                <input type="text" id="in-out-airport" placeholder="桃園 TPE ➔ 成田 NRT" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-beige-accent">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-beige-muted mb-1">起降時間</label>
+                                <input type="text" id="in-out-time" placeholder="08:30 - 12:45" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs font-mono focus:outline-none focus:border-beige-accent">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-beige-muted mb-1">航廈 / 備註</label>
+                            <input type="text" id="in-out-note" placeholder="第一航廈 / 行李直掛" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-beige-accent">
+                        </div>
+                    </div>
+
+                    <!-- 回程表單 -->
+                    <div class="bg-beige-bg rounded-2xl p-3.5 border border-beige-border space-y-2.5">
+                        <span class="text-xs font-bold text-beige-accent block">🛬 回程航班資訊</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] text-beige-muted mb-1">航空公司與代號</label>
+                                <input type="text" id="in-in-airline" placeholder="星宇航空 JX801" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs font-medium focus:outline-none focus:border-beige-accent">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-beige-muted mb-1">回程日期 (最終日)</label>
+                                <input type="date" id="in-in-date" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs font-medium focus:outline-none focus:border-beige-accent">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] text-beige-muted mb-1">起降機場</label>
+                                <input type="text" id="in-in-airport" placeholder="成田 NRT ➔ 桃園 TPE" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-beige-accent">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-beige-muted mb-1">起降時間</label>
+                                <input type="text" id="in-in-time" placeholder="14:00 - 16:45" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs font-mono focus:outline-none focus:border-beige-accent">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-beige-muted mb-1">航廈 / 備註</label>
+                            <input type="text" id="in-in-note" placeholder="第二航廈" class="w-full bg-white border border-beige-border rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-beige-accent">
+                        </div>
+                    </div>
+
+                    <button onclick="saveFlightsAndSyncDates()" class="w-full bg-beige-accent hover:bg-beige-accentDark text-white font-semibold py-3 rounded-2xl text-sm shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        儲存航班並全站連動日期
+                    </button>
+                </div>
+            </section>
+
+            <!-- ==================== 分頁 2：行程討論 (許願池與投票) ==================== -->
+            <section id="tab-discuss" class="tab-content hidden space-y-4 animate-fade-in">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="font-bold text-base">行程討論許願池</h2>
+                        <p class="text-xs text-beige-muted">按讚投票決定想去的地方，一鍵排入每日行程</p>
+                    </div>
+                    <button onclick="openDiscussModal()" class="bg-beige-accent hover:bg-beige-accentDark text-white px-3.5 py-2.5 rounded-2xl text-xs font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-95">
+                        <i data-lucide="plus" class="w-4 h-4"></i> 新增項目
+                    </button>
+                </div>
+
+                <!-- 分類篩選標籤 -->
+                <div class="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
+                    <button onclick="setDiscussFilter('ALL')" data-filter="ALL" class="discuss-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-beige-text text-white transition shrink-0">全部</button>
+                    <button onclick="setDiscussFilter('飯店')" data-filter="飯店" class="discuss-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-beige-text border border-beige-border transition shrink-0">🏨 飯店</button>
+                    <button onclick="setDiscussFilter('餐廳')" data-filter="餐廳" class="discuss-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-beige-text border border-beige-border transition shrink-0">🍽️ 餐廳</button>
+                    <button onclick="setDiscussFilter('景點')" data-filter="景點" class="discuss-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-beige-text border border-beige-border transition shrink-0">🎡 景點</button>
+                    <button onclick="setDiscussFilter('甜點店')" data-filter="甜點店" class="discuss-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-beige-text border border-beige-border transition shrink-0">🍰 甜點店</button>
+                </div>
+
+                <!-- 討論卡片列表 -->
+                <div id="discuss-list" class="space-y-3"></div>
+            </section>
+
+            <!-- ==================== 分頁 3：每日行程 (時間軸與住宿) ==================== -->
+            <section id="tab-itinerary" class="tab-content hidden space-y-4 animate-fade-in">
+                <!-- 水平滑動日期時間軸 -->
+                <div id="day-selector-bar" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+                <!-- 當日住宿卡片 -->
+                <div class="bg-white rounded-3xl p-4 border border-beige-border warm-shadow space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-beige-accent flex items-center gap-1.5">
+                            <i data-lucide="bed-double" class="w-4 h-4"></i> 當日住宿
+                        </span>
+                        <button onclick="openHotelAssignModal()" class="text-[11px] font-semibold bg-beige-accentLight text-beige-accent hover:bg-beige-accent hover:text-white px-2.5 py-1 rounded-xl transition">
+                            從許願池選擇 / 更改
+                        </button>
+                    </div>
+                    <div id="current-day-hotel-box"></div>
+                </div>
+
+                <!-- 當日行程標題與新增按鈕 -->
+                <div class="flex items-center justify-between pt-1">
+                    <h3 id="current-day-title" class="font-bold text-sm text-beige-text">Day 1 時間軸</h3>
+                    <button onclick="openItineraryModal()" class="bg-beige-accent text-white px-3.5 py-2 rounded-2xl text-xs font-semibold flex items-center gap-1 shadow-sm active:scale-95 transition">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增行程
+                    </button>
+                </div>
+
+                <!-- 垂直時間軸列表 -->
+                <div id="itinerary-timeline" class="space-y-3"></div>
+            </section>
+
+            <!-- ==================== 分頁 4：優惠券 (圖文共享夾) ==================== -->
+            <section id="tab-coupons" class="tab-content hidden space-y-4 animate-fade-in">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="font-bold text-base">共享優惠券夾</h2>
+                        <p class="text-xs text-beige-muted">藥妝百貨折扣與條碼即時與旅伴共用</p>
+                    </div>
+                    <button onclick="openCouponModal()" class="bg-beige-accent hover:bg-beige-accentDark text-white px-3.5 py-2.5 rounded-2xl text-xs font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-95">
+                        <i data-lucide="ticket-plus" class="w-4 h-4"></i> 新增優惠券
+                    </button>
+                </div>
+
+                <div id="coupons-list" class="space-y-3.5"></div>
+            </section>
+
+            <!-- ==================== 分頁 5：記帳與自動算分帳 ==================== -->
+            <section id="tab-expenses" class="tab-content hidden space-y-4 animate-fade-in">
+                <!-- 頂部匯率與旅伴設定列 -->
+                <div class="bg-white rounded-3xl p-4 border border-beige-border warm-shadow space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-beige-text flex items-center gap-1.5">
+                            <i data-lucide="coins" class="w-4 h-4 text-beige-accent"></i> 外幣匯率與分帳旅伴
+                        </span>
+                        <button onclick="openMemberModal()" class="text-xs font-semibold text-beige-accent underline">編輯旅伴名單</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] text-beige-muted mb-1">預設外幣幣別</label>
+                            <select id="select-foreign-currency" onchange="updateFinanceConfig()" class="w-full bg-beige-bg border border-beige-border rounded-xl px-2.5 py-2 text-xs font-semibold focus:outline-none">
+                                <option value="JPY">JPY 日圓 (¥)</option>
+                                <option value="KRW">KRW 韓元 (₩)</option>
+                                <option value="THB">THB 泰銖 (฿)</option>
+                                <option value="USD">USD 美金 ($)</option>
+                                <option value="EUR">EUR 歐元 (€)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-beige-muted mb-1">匯率 (1 外幣 = ? TWD)</label>
+                            <input type="number" step="0.0001" id="input-exchange-rate" onchange="updateFinanceConfig()" class="w-full bg-beige-bg border border-beige-border rounded-xl px-2.5 py-2 text-xs font-mono font-semibold focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div id="member-badges-bar" class="flex items-center gap-1.5 flex-wrap pt-0.5"></div>
+                </div>
+
+                <!-- 總支出統計儀表板 -->
+                <div class="bg-beige-text text-white rounded-3xl p-5 warm-shadow space-y-4">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-xs text-beige-border">團隊總支出 (折合台幣)</span>
+                            <h3 id="total-twd-display" class="text-2xl font-bold font-mono mt-0.5">NT$ 0</h3>
+                            <p id="total-raw-breakdown" class="text-[11px] text-beige-border/80 mt-1">含外幣 0 + 台幣 0</p>
+                        </div>
+                        <button onclick="openExpenseModal()" class="bg-beige-accent hover:bg-beige-accentDark text-white px-3.5 py-2.5 rounded-2xl text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95">
+                            <i data-lucide="plus" class="w-4 h-4"></i> 記一筆
+                        </button>
+                    </div>
+
+                    <!-- 依分類統計橫向進度條 -->
+                    <div id="category-stats-container" class="space-y-2 pt-3 border-t border-white/15"></div>
+                </div>
+
+                <!-- 自動算分帳模組（結算小幫手） -->
+                <div class="bg-white rounded-3xl p-5 border border-beige-border warm-shadow space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-sm flex items-center gap-1.5">
+                            <i data-lucide="calculator" class="w-4 h-4 text-beige-accent"></i> 結算小幫手（自動算分帳）
+                        </h3>
+                        <button onclick="copySettlementSummary()" class="text-xs font-semibold bg-beige-accentLight text-beige-accent hover:bg-beige-accent hover:text-white px-3 py-1.5 rounded-xl flex items-center gap-1 transition active:scale-95">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> 一鍵複製分帳明細
+                        </button>
+                    </div>
+
+                    <!-- 每人已墊付 vs 應分攤 vs 淨收支 -->
+                    <div id="member-balance-list" class="space-y-2"></div>
+
+                    <!-- 最簡轉帳路徑 -->
+                    <div class="bg-beige-bg rounded-2xl p-3.5 border border-beige-border space-y-2">
+                        <span class="text-xs font-bold text-beige-accent block">💡 最簡轉帳路徑建議（以台幣結算）</span>
+                        <div id="settlement-transfers" class="space-y-1.5 text-xs font-medium"></div>
+                    </div>
+                </div>
+
+                <!-- 花費明細紀錄 -->
+                <div class="space-y-2.5">
+                    <h3 class="font-bold text-sm px-1">消費明細列表</h3>
+                    <div id="expenses-list" class="space-y-2.5"></div>
+                </div>
+            </section>
+
+            <!-- ==================== 分頁 6：行前準備 (可勾選清單) ==================== -->
+            <section id="tab-checklist" class="tab-content hidden space-y-4 animate-fade-in">
+                <div class="bg-white rounded-3xl p-5 border border-beige-border warm-shadow space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="font-bold text-base">行前準備檢核清單</h2>
+                            <p id="checklist-progress-text" class="text-xs text-beige-muted mt-0.5">已完成 0 / 0 項</p>
+                        </div>
+                        <button onclick="openBulkChecklistModal()" class="bg-beige-accentLight text-beige-accent hover:bg-beige-accent hover:text-white px-3 py-2 rounded-2xl text-xs font-semibold flex items-center gap-1 transition">
+                            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i> 貼上批次匯入
+                        </button>
+                    </div>
+
+                    <!-- 完成進度條 -->
+                    <div class="w-full h-2.5 bg-beige-bg rounded-full overflow-hidden">
+                        <div id="checklist-progress-bar" class="h-full bg-beige-accent rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+
+                    <!-- 新增自訂項目 -->
+                    <form onsubmit="addSingleChecklistItem(event)" class="flex gap-2 pt-1">
+                        <select id="checklist-cat-select" class="bg-beige-bg border border-beige-border rounded-xl px-2 py-2 text-xs font-medium focus:outline-none">
+                            <option value="證件與財務">證件與財務</option>
+                            <option value="衣物穿搭">衣物穿搭</option>
+                            <option value="電子與網路">電子與網路</option>
+                            <option value="個人藥品與雜物">個人藥品與雜物</option>
+                        </select>
+                        <input type="text" id="checklist-new-input" required placeholder="新增準備項目..." class="flex-1 bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-beige-accent">
+                        <button type="submit" class="bg-beige-accent text-white px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0">新增</button>
+                    </form>
+                </div>
+
+                <!-- 分類檢核清單容器 -->
+                <div id="checklist-container" class="space-y-3"></div>
+            </section>
+
+        </main>
+
+        <!-- ==================== 底部固定 6 分頁導覽列 ==================== -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-white/95 backdrop-blur-md border-t border-beige-border z-30 bottom-nav-safe">
+            <div class="grid grid-cols-6 py-1.5 px-1">
+                <button onclick="switchTab('flights')" data-tab="flights" class="nav-btn flex flex-col items-center justify-center py-1.5 text-beige-accent">
+                    <i data-lucide="plane" class="w-5 h-5 mb-0.5"></i>
+                    <span class="text-[10px] font-bold">航班</span>
+                </button>
+                <button onclick="switchTab('discuss')" data-tab="discuss" class="nav-btn flex flex-col items-center justify-center py-1.5 text-beige-muted">
+                    <i data-lucide="heart-handshake" class="w-5 h-5 mb-0.5"></i>
+                    <span class="text-[10px] font-medium">討論</span>
+                </button>
+                <button onclick="switchTab('itinerary')" data-tab="itinerary" class="nav-btn flex flex-col items-center justify-center py-1.5 text-beige-muted">
+                    <i data-lucide="calendar-days" class="w-5 h-5 mb-0.5"></i>
+                    <span class="text-[10px] font-medium">每日行程</span>
+                </button>
+                <button onclick="switchTab('coupons')" data-tab="coupons" class="nav-btn flex flex-col items-center justify-center py-1.5 text-beige-muted">
+                    <i data-lucide="ticket" class="w-5 h-5 mb-0.5"></i>
+                    <span class="text-[10px] font-medium">優惠券</span>
+                </button>
+                <button onclick="switchTab('expenses')" data-tab="expenses" class="nav-btn flex flex-col items-center justify-center py-1.5 text-beige-muted">
+                    <i data-lucide="wallet" class="w-5 h-5 mb-0.5"></i>
+                    <span class="text-[10px] font-medium">記帳分帳</span>
+                </button>
+                <button onclick="switchTab('checklist')" data-tab="checklist" class="nav-btn flex flex-col items-center justify-center py-1.5 text-beige-muted">
+                    <i data-lucide="check-square" class="w-5 h-5 mb-0.5"></i>
+                    <span class="text-[10px] font-medium">行前準備</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- ==================== 彈窗區 (Modals) ==================== -->
+
+        <!-- 1. 雲端連線設定 (FIREBASE_DB_URL) Modal -->
+        <div id="modal-cloud" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4 animate-fade-in max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="cloud" class="w-5 h-5 text-beige-accent"></i> 雲端即時共同編輯設定
+                    </h3>
+                    <button onclick="closeModal('modal-cloud')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+
+                <div class="bg-beige-bg p-3.5 rounded-2xl border border-beige-border text-xs space-y-1.5 leading-relaxed">
+                    <p class="font-bold text-beige-text">如何啟用免費多人即時同步？</p>
+                    <p class="text-beige-muted">1. 前往 Firebase Console 建立專案並啟用 <strong>Realtime Database</strong>（測試模式）。</p>
+                    <p class="text-beige-muted">2. 複製資料庫網址（例如 <code class="bg-white px-1 rounded">https://xxx-default-rtdb.firebaseio.com</code>）貼入下方，或直接寫入程式碼頂部的 <code class="bg-white px-1 rounded">FIREBASE_DB_URL</code>。</p>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-beige-text">Firebase Realtime Database 網址</label>
+                    <input type="url" id="input-firebase-url" placeholder="https://your-project-default-rtdb.firebaseio.com"
+                        class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-mono focus:outline-none focus:border-beige-accent">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="testFirebaseConnection()" class="bg-beige-soft hover:bg-beige-border text-beige-text font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="wifi" class="w-3.5 h-3.5"></i> 測試連線
+                    </button>
+                    <button onclick="saveFirebaseUrlSetting()" class="bg-beige-accent hover:bg-beige-accentDark text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i> 儲存並啟用同步
+                    </button>
+                </div>
+
+                <div id="cloud-test-result" class="text-xs text-center font-medium hidden"></div>
+
+                <button onclick="clearFirebaseUrlSetting()" class="w-full text-center text-[11px] text-beige-muted underline pt-1">
+                    清除網址並切換回純本地儲存模式
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. 房間代碼與旅伴分享 Modal -->
+        <div id="modal-room" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4 animate-fade-in">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="users" class="w-5 h-5 text-beige-accent"></i> 旅伴共用房間代碼
+                    </h3>
+                    <button onclick="closeModal('modal-room')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <p class="text-xs text-beige-muted leading-relaxed">將房間代碼或專屬連結傳給旅伴，輸入相同代碼即可共同編輯同一份旅遊手帳！</p>
+
+                <div class="bg-beige-bg p-4 rounded-2xl border border-beige-border text-center space-y-2.5">
+                    <span class="text-[11px] text-beige-muted block">目前房間代碼 (Room ID)</span>
+                    <div id="modal-room-display" class="text-2xl font-mono font-bold tracking-widest text-beige-accent">TRIP26</div>
+                    <button onclick="copyRoomShareLink()" class="bg-beige-accent hover:bg-beige-accentDark text-white px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                        <i data-lucide="share-2" class="w-3.5 h-3.5"></i> 複製邀請連結 (?room=...)
+                    </button>
+                </div>
+
+                <div class="border-t border-beige-border pt-3 space-y-2">
+                    <label class="block text-xs font-bold">加入旅伴的房間</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="input-join-room-code" placeholder="輸入代碼例如 TOKYO26" class="flex-1 bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs font-mono uppercase focus:outline-none">
+                        <button onclick="joinRoomCode()" class="bg-beige-text text-white px-4 py-2 rounded-xl text-xs font-semibold">切換加入</button>
+                    </div>
+                    <button onclick="createFreshRoom()" class="w-full text-center text-xs text-beige-accent font-semibold underline pt-1">建立全新的空白行程房間</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 修改行程標題 Modal -->
+        <div id="modal-trip-title" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-base">修改旅程名稱</h3>
+                    <button onclick="closeModal('modal-trip-title')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <input type="text" id="input-edit-trip-title" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-beige-accent">
+                <button onclick="saveTripTitle()" class="w-full bg-beige-accent text-white font-semibold py-2.5 rounded-2xl text-sm">確認修改</button>
+            </div>
+        </div>
+
+        <!-- 4. 新增/編輯 行程討論卡片 Modal -->
+        <div id="modal-discuss" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center">
+                    <h3 id="modal-discuss-heading" class="font-bold text-base">新增討論項目</h3>
+                    <button onclick="closeModal('modal-discuss')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <form onsubmit="saveDiscussCard(event)" class="space-y-3">
+                    <input type="hidden" id="discuss-edit-id">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">類別</label>
+                            <select id="discuss-cat" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-semibold">
+                                <option value="飯店">🏨 飯店</option>
+                                <option value="餐廳">🍽️ 餐廳</option>
+                                <option value="景點">🎡 景點</option>
+                                <option value="甜點店">🍰 甜點店</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">推薦人</label>
+                            <input type="text" id="discuss-author" placeholder="例如：我 / 旅伴A" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">地點 / 店家名稱 *</label>
+                        <input type="text" id="discuss-name" required placeholder="例如：淺草雷門 / 敘敘苑燒肉" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-medium">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">預計日期 (連動航班)</label>
+                            <select id="discuss-date" class="trip-date-select w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">預計時間 / 備註時段</label>
+                            <input type="text" id="discuss-time" placeholder="例如：12:30 或 連住2晚" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">Google Maps 地圖連結</label>
+                        <input type="url" id="discuss-map" placeholder="https://maps.app.goo.gl/..." class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">評價 / 必吃推薦 / 備註</label>
+                        <textarea id="discuss-note" rows="3" placeholder="Google 4.6星，午間套餐超划算..." class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs"></textarea>
+                    </div>
+                    <button type="submit" class="w-full bg-beige-accent text-white font-semibold py-3 rounded-2xl text-sm">儲存討論項目</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 5. 許願池「＋加入每日行程」排程設定 Modal -->
+        <div id="modal-promote" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 id="modal-promote-title" class="font-bold text-base">加入每日行程</h3>
+                    <button onclick="closeModal('modal-promote')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <form onsubmit="confirmPromoteToItinerary(event)" class="space-y-3">
+                    <input type="hidden" id="promote-discuss-id">
+                    <div class="bg-beige-bg p-3 rounded-2xl border border-beige-border">
+                        <span id="promote-cat-badge" class="text-[10px] font-bold text-beige-accent">景點</span>
+                        <div id="promote-item-name" class="font-bold text-sm text-beige-text mt-0.5">地點名稱</div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">選擇排入哪一天？</label>
+                        <select id="promote-target-date" class="trip-date-select w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-semibold"></select>
+                    </div>
+
+                    <!-- 若非飯店，顯示時間、交通與停留時間欄位 -->
+                    <div id="promote-non-hotel-fields" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs text-beige-muted mb-1">開始時間</label>
+                                <input type="time" id="promote-time" value="12:00" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-beige-muted mb-1">預計停留時間</label>
+                                <input type="text" id="promote-duration" value="1.5 小時" placeholder="例如：1.5 小時" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">前往交通方式</label>
+                            <select id="promote-transport" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-semibold">
+                                <option value="公車/地鐵">🚇 公車/地鐵</option>
+                                <option value="步行">🚶 步行</option>
+                                <option value="計程車/包車">🚕 計程車/包車</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-beige-accent text-white font-semibold py-3 rounded-2xl text-sm">確認排入行程</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 6. 新增/編輯 每日行程時間軸項目 Modal -->
+        <div id="modal-itinerary" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center">
+                    <h3 id="modal-itinerary-heading" class="font-bold text-base">新增行程節點</h3>
+                    <button onclick="closeModal('modal-itinerary')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <form onsubmit="saveItineraryNode(event)" class="space-y-3">
+                    <input type="hidden" id="itin-edit-id">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">日期</label>
+                            <select id="itin-date" class="trip-date-select w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-semibold"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">時間 *</label>
+                            <input type="time" id="itin-time" required value="10:00" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-mono">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">地點 / 活動名稱 *</label>
+                        <input type="text" id="itin-name" required placeholder="例如：明治神宮參拜" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-medium">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">交通方式</label>
+                            <select id="itin-transport" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-semibold">
+                                <option value="公車/地鐵">🚇 公車/地鐵</option>
+                                <option value="步行">🚶 步行</option>
+                                <option value="計程車/包車">🚕 計程車/包車</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">預計停留時間</label>
+                            <input type="text" id="itin-duration" placeholder="例如：1.5 小時" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">Google Maps 地圖連結</label>
+                        <input type="url" id="itin-map" placeholder="https://maps.google.com/..." class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">備註說明</label>
+                        <textarea id="itin-note" rows="2" placeholder="門票預約編號、注意事項..." class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs"></textarea>
+                    </div>
+                    <button type="submit" class="w-full bg-beige-accent text-white font-semibold py-3 rounded-2xl text-sm">儲存行程</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 7. 當日住宿選擇 / 手動設定 Modal -->
+        <div id="modal-hotel-assign" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-base">設定當日住宿飯店</h3>
+                    <button onclick="closeModal('modal-hotel-assign')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+
+                <!-- 從許願池快速帶入 -->
+                <div class="space-y-2">
+                    <span class="text-xs font-bold text-beige-accent block">從「行程討論許願池」快速帶入：</span>
+                    <div id="hotel-wishlist-options" class="space-y-2"></div>
+                </div>
+
+                <!-- 手動輸入當日住宿 -->
+                <form onsubmit="saveManualDayHotel(event)" class="border-t border-beige-border pt-3 space-y-2.5">
+                    <span class="text-xs font-bold text-beige-text block">或手動編輯當日住宿資訊：</span>
+                    <input type="text" id="hotel-manual-name" placeholder="飯店名稱" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs font-medium">
+                    <input type="url" id="hotel-manual-map" placeholder="Google Maps 連結 (選填)" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="hotel-manual-note" placeholder="入住備註 (例如：15:00 Check-in)" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs">
+                    <button type="submit" class="w-full bg-beige-accent text-white font-semibold py-2.5 rounded-2xl text-xs">套用當日住宿</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 8. 新增/編輯 優惠券 Modal -->
+        <div id="modal-coupon" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center">
+                    <h3 id="modal-coupon-heading" class="font-bold text-base">新增共享優惠券</h3>
+                    <button onclick="closeModal('modal-coupon')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <form onsubmit="saveCouponCard(event)" class="space-y-3">
+                    <input type="hidden" id="coupon-edit-id">
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">優惠券標題 *</label>
+                        <input type="text" id="coupon-title" required placeholder="例如：唐吉訶德 免稅10% + 5%折扣" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-medium">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">適用店家 / 有效期限</label>
+                        <input type="text" id="coupon-store" placeholder="例如：全日本唐吉訶德門市 · 2026/12/31止" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">折扣碼 / 使用說明</label>
+                        <textarea id="coupon-desc" rows="2" placeholder="結帳時出示條碼畫面，滿未稅 10,000 日圓適用..." class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">上傳優惠券圖片 / QR Code（自動壓縮同步）</label>
+                        <input type="file" id="coupon-file-input" accept="image/*" onchange="compressCouponImage(event)"
+                            class="w-full text-xs text-beige-muted file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-beige-accentLight file:text-beige-accent">
+                        <input type="hidden" id="coupon-base64">
+                        <div id="coupon-preview-wrap" class="mt-2 hidden relative">
+                            <img id="coupon-preview-img" src="" class="max-h-40 rounded-xl border border-beige-border mx-auto object-contain">
+                            <button type="button" onclick="removeCouponPreviewImage()" class="mt-1 text-[11px] text-rose-500 underline block mx-auto">移除圖片</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-beige-accent text-white font-semibold py-3 rounded-2xl text-sm">儲存優惠券</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 9. 優惠券大圖 Lightbox 檢視 Modal -->
+        <div id="modal-lightbox" onclick="closeModal('modal-lightbox')" class="fixed inset-0 z-50 bg-black/85 hidden flex flex-col items-center justify-center p-4">
+            <img id="lightbox-img" src="" class="max-w-full max-h-[80vh] rounded-2xl object-contain bg-white p-2">
+            <p id="lightbox-title" class="text-white text-sm font-bold mt-3 text-center"></p>
+            <span class="text-white/60 text-xs mt-1">點擊任意處關閉</span>
+        </div>
+
+        <!-- 10. 新增花費記帳 Modal -->
+        <div id="modal-expense" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-base">新增花費紀錄</h3>
+                    <button onclick="closeModal('modal-expense')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <form onsubmit="saveExpenseRecord(event)" class="space-y-3">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">日期 (連動航班)</label>
+                            <select id="exp-date" class="trip-date-select w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-semibold"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">分類</label>
+                            <select id="exp-cat" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-semibold">
+                                <option value="餐飲">🍽️ 餐飲</option>
+                                <option value="交通">🚆 交通</option>
+                                <option value="購物">🛍️ 購物</option>
+                                <option value="住宿">🏨 住宿</option>
+                                <option value="其他">📦 其他</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">項目名稱 *</label>
+                        <input type="text" id="exp-title" required placeholder="例如：一蘭拉麵晚餐 / 西瓜卡儲值" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-medium">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="col-span-2">
+                            <label class="block text-xs text-beige-muted mb-1">金額 *</label>
+                            <input type="number" step="any" id="exp-amount" required placeholder="0" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-beige-muted mb-1">幣別</label>
+                            <select id="exp-currency" class="w-full bg-beige-bg border border-beige-border rounded-xl px-2.5 py-2.5 text-xs font-bold">
+                                <option value="FOREIGN" id="exp-foreign-opt">JPY</option>
+                                <option value="TWD">TWD 台幣</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">誰付的？</label>
+                        <select id="exp-payer" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2.5 text-xs font-semibold"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-beige-muted mb-1">分攤對象（預設全員平分）</label>
+                        <div id="exp-split-checkboxes" class="flex flex-wrap gap-2 pt-1"></div>
+                    </div>
+                    <button type="submit" class="w-full bg-beige-accent text-white font-semibold py-3 rounded-2xl text-sm">儲存並自動算分帳</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 11. 管理分帳旅伴名單 Modal -->
+        <div id="modal-members" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-base">管理分帳旅伴名單</h3>
+                    <button onclick="closeModal('modal-members')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="input-new-member" placeholder="輸入旅伴暱稱..." class="flex-1 bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs">
+                    <button onclick="addFinanceMember()" class="bg-beige-accent text-white px-4 py-2 rounded-xl text-xs font-semibold">新增</button>
+                </div>
+                <div id="members-edit-list" class="space-y-2 max-h-60 overflow-y-auto"></div>
+            </div>
+        </div>
+
+        <!-- 12. 貼上批次匯入行前清單 Modal -->
+        <div id="modal-bulk-checklist" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[440px] rounded-3xl p-6 space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-base">貼上文字批次匯入清單</h3>
+                    <button onclick="closeModal('modal-bulk-checklist')" class="p-1.5 rounded-full bg-beige-bg text-beige-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <p class="text-xs text-beige-muted">將LINE記事本或行事曆的多行文字貼入下方（每行一項），將自動轉為可勾選清單：</p>
+                <select id="bulk-cat-select" class="w-full bg-beige-bg border border-beige-border rounded-xl px-3 py-2 text-xs font-semibold">
+                    <option value="個人藥品與雜物">匯入至：個人藥品與雜物</option>
+                    <option value="證件與財務">匯入至：證件與財務</option>
+                    <option value="衣物穿搭">匯入至：衣物穿搭</option>
+                    <option value="電子與網路">匯入至：電子與網路</option>
+                </select>
+                <textarea id="bulk-textarea" rows="6" placeholder="護照正本&#10;Visit Japan Web 截圖&#10;日本 eSIM 網卡&#10;行動電源"
+                    class="w-full bg-beige-bg border border-beige-border rounded-2xl p-3 text-xs focus:outline-none focus:border-beige-accent"></textarea>
+                <button onclick="importBulkChecklistText()" class="w-full bg-beige-accent text-white font-semibold py-3 rounded-2xl text-sm">一鍵轉換為勾選清單</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ==================== 核心 JavaScript 邏輯 ==================== -->
+    <script>
+        // =========================================================================
+        // 【多人即時共同編輯設定】
+        // 請在此填入您的 Firebase Realtime Database 網址 (結尾不需斜線)，例如：
+        // const FIREBASE_DB_URL = "https://all-trip-fbe3d-default-rtdb.asia-southeast1.firebasedatabase.app/";
+        // 若留空 ""，系統將自動使用本地儲存，並可直接在網頁右上角點擊「本地」按鈕貼上網址！
+        // =========================================================================
+        const FIREBASE_DB_URL = "";
+
+        // 讀取網頁端儲存的 Firebase URL 覆寫設定 (優先順序：網址參數 > localStorage > 常數宣告)
+        const urlParams = new URLSearchParams(window.location.search);
+        let activeFirebaseUrl = (
+            urlParams.get('db') ||
+            localStorage.getItem('voyage_custom_firebase_url') ||
+            FIREBASE_DB_URL ||
+            ""
+        ).trim().replace(/\/+$/, "");
+
+        // 房間代碼 (支援網址 ?room=XXXX 直接進入共用房間)
+        let currentRoomId = (
+            urlParams.get('room') ||
+            localStorage.getItem('voyage_last_room_id') ||
+            "TRIP26"
+        ).toUpperCase().replace(/[^A-Z0-9]/g, "") || "TRIP26";
+
+        // 裝置唯一識別碼 (用於許願池按讚狀態)
+        let deviceId = localStorage.getItem('voyage_device_id');
+        if (!deviceId) {
+            deviceId = 'dev_' + Math.random().toString(36).substring(2, 10);
+            localStorage.setItem('voyage_device_id', deviceId);
+        }
+
+        let pollingTimer = null;
+        let lastSyncedJson = "";
+        let isWritingToCloud = false;
+
+        // 預設初始行程資料結構
+        function getDefaultTripData() {
+            return {
+                title: "東京五天四夜秋日漫遊",
+                flights: {
+                    outAirline: "星宇航空 JX800",
+                    outDate: "2026-11-10",
+                    outAirport: "桃園 TPE ➔ 成田 NRT",
+                    outTime: "08:30 - 12:45",
+                    outNote: "第一航廈 / 提前2.5小時報到",
+                    inAirline: "星宇航空 JX801",
+                    inDate: "2026-11-14",
+                    inAirport: "成田 NRT ➔ 桃園 TPE",
+                    inTime: "14:00 - 16:45",
+                    inNote: "第二航廈 / 免稅店採買"
+                },
+                discuss: [
+                    {
+                        id: "d1",
+                        category: "飯店",
+                        name: "淺草雷門休雷克蓋特飯店",
+                        date: "2026-11-10",
+                        time: "連住 4 晚",
+                        map: "https://maps.google.com/?q=The+Gate+Hotel+Asakusa+Kaminarimon",
+                        note: "頂樓露台可直接看到晴空塔，離銀座線淺草站步行僅 2 分鐘！",
+                        author: "我",
+                        likes: ["dev_sample1", "dev_sample2"]
+                    },
+                    {
+                        id: "d2",
+                        category: "餐廳",
+                        name: "敘敘苑 晴空塔店 (30F景觀)",
+                        date: "2026-11-11",
+                        time: "12:00",
+                        map: "https://maps.google.com/?q=Jojoen+Tokyo+Solamachi",
+                        note: "午間燒肉套餐 CP 值超高，建議提前上網預約靠窗景觀位。",
+                        author: "旅伴A",
+                        likes: ["dev_sample1"]
+                    },
+                    {
+                        id: "d3",
+                        category: "甜點店",
+                        name: "壽壽喜園 淺草本店 (世界最濃抹茶)",
+                        date: "2026-11-10",
+                        time: "15:30",
+                        map: "https://maps.google.com/?q=Suzukien+Asakusa",
+                        note: "No.7 最高濃度抹茶義式冰淇淋必點！",
+                        author: "旅伴B",
+                        likes: []
+                    }
+                ],
+                dayHotels: {
+                    "2026-11-10": {
+                        name: "淺草雷門休雷克蓋特飯店",
+                        map: "https://maps.google.com/?q=The+Gate+Hotel+Asakusa+Kaminarimon",
+                        note: "15:00 入住，可先寄放行李"
+                    }
+                },
+                itinerary: [
+                    {
+                        id: "i1",
+                        date: "2026-11-10",
+                        time: "14:30",
+                        name: "Skyliner 抵達上野 & 飯店寄放行李",
+                        transport: "公車/地鐵",
+                        duration: "1 小時",
+                        map: "https://maps.google.com/?q=Asakusa+Station",
+                        note: "於京成上野站購買東京地鐵 72 小時券"
+                    },
+                    {
+                        id: "i2",
+                        date: "2026-11-10",
+                        time: "16:00",
+                        name: "淺草寺雷門 & 仲見世通散步",
+                        transport: "步行",
+                        duration: "2 小時",
+                        map: "https://maps.google.com/?q=Senso-ji",
+                        note: "傍晚點燈後拍照非常漂亮"
+                    }
+                ],
+                coupons: [
+                    {
+                        id: "c1",
+                        title: "唐吉訶德 Don Quijote 最高 15% OFF",
+                        store: "全日本唐吉訶德門市 · 2026/12/31 止",
+                        desc: "結帳時向店員出示條碼頁面，滿未稅 10,000 日圓享 10% 免稅 + 5% 折扣。",
+                        image: ""
+                    }
+                ],
+                finance: {
+                    currency: "JPY",
+                    rate: 0.215,
+                    members: ["我", "旅伴A", "旅伴B"],
+                    expenses: [
+                        {
+                            id: "e1",
+                            date: "2026-11-10",
+                            title: "Skyliner 特急車票 3 張",
+                            category: "交通",
+                            amount: 7740,
+                            currency: "FOREIGN",
+                            payer: "我",
+                            splitAmong: ["我", "旅伴A", "旅伴B"]
+                        },
+                        {
+                            id: "e2",
+                            date: "2026-11-10",
+                            title: "淺草今半壽喜燒晚餐",
+                            category: "餐飲",
+                            amount: 18000,
+                            currency: "FOREIGN",
+                            payer: "旅伴A",
+                            splitAmong: ["我", "旅伴A", "旅伴B"]
+                        }
+                    ]
+                },
+                checklist: [
+                    { id: "ck1", category: "證件與財務", text: "護照正本（確認效期 6 個月以上）", done: true },
+                    { id: "ck2", category: "證件與財務", text: "日幣現金 & 海外高回饋實體信用卡", done: false },
+                    { id: "ck3", category: "證件與財務", text: "Visit Japan Web 入境 QR Code 截圖", done: false },
+                    { id: "ck4", category: "電子與網路", text: "日本漫遊網卡 / eSIM 預先安裝", done: false },
+                    { id: "ck5", category: "電子與網路", text: "行動電源（須隨身登機）與充電線", done: false },
+                    { id: "ck6", category: "衣物穿搭", text: "好走的運動鞋 & 洋蔥式保暖外套", done: false },
+                    { id: "ck7", category: "個人藥品與雜物", text: "常備腸胃藥、止痛藥、OK繃、護唇膏", done: false }
+                ]
+            };
+        }
+
+        let tripData = getDefaultTripData();
+        let computedDays = [];
+        let selectedItineraryDate = "2026-11-10";
+        let discussFilter = "ALL";
+
+        // =========================================================================
+        // 雙模式資料同步引擎 (Firebase Realtime Database REST API + LocalStorage)
+        // =========================================================================
+        function getLocalStorageKey(roomId) {
+            return `voyage_trip_room_${roomId}`;
+        }
+
+        function updateSyncStatusUI(mode, isError = false) {
+            const dot = document.getElementById('sync-dot');
+            const label = document.getElementById('sync-label');
+            if (isError) {
+                dot.className = "w-2 h-2 rounded-full bg-rose-500";
+                label.textContent = "連線異常";
+            } else if (mode === 'cloud') {
+                dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+                label.textContent = "雲端同步";
+            } else {
+                dot.className = "w-2 h-2 rounded-full bg-amber-500";
+                label.textContent = "本地模式";
+            }
+        }
+
+        async function initStorageAndSync() {
+            document.getElementById('header-room-code').textContent = currentRoomId;
+            document.getElementById('modal-room-display').textContent = currentRoomId;
+            localStorage.setItem('voyage_last_room_id', currentRoomId);
+
+            if (pollingTimer) {
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+            }
+
+            if (activeFirebaseUrl) {
+                updateSyncStatusUI('cloud');
+                await pullFromFirebase(true);
+                // 每 3 秒輪詢一次 Firebase Realtime Database，實現多裝置即時共同編輯
+                pollingTimer = setInterval(() => {
+                    if (!isWritingToCloud) {
+                        pullFromFirebase(false);
+                    }
+                }, 3000);
+            } else {
+                updateSyncStatusUI('local');
+                const savedLocal = localStorage.getItem(getLocalStorageKey(currentRoomId));
+                if (savedLocal) {
+                    try {
+                        tripData = normalizeTripData(JSON.parse(savedLocal));
+                    } catch (e) {
+                        tripData = getDefaultTripData();
+                    }
+                } else {
+                    tripData = getDefaultTripData();
+                    localStorage.setItem(getLocalStorageKey(currentRoomId), JSON.stringify(tripData));
+                }
+                renderAll();
+            }
+        }
+
+        async function pullFromFirebase(isInitial = false) {
+            if (!activeFirebaseUrl) return;
+            const endpoint = `${activeFirebaseUrl}/rooms/${currentRoomId}.json`;
+            try {
+                const res = await fetch(endpoint);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+
+                if (data) {
+                    const incomingJson = JSON.stringify(data);
+                    if (incomingJson !== lastSyncedJson) {
+                        tripData = normalizeTripData(data);
+                        lastSyncedJson = incomingJson;
+                        localStorage.setItem(getLocalStorageKey(currentRoomId), incomingJson);
+                        renderAll();
+                    }
+                } else if (isInitial) {
+                    // 若該房間在 Firebase 尚無資料，先檢查本地是否有舊資料，否則上傳預設範本
+                    const localFallback = localStorage.getItem(getLocalStorageKey(currentRoomId));
+                    if (localFallback) {
+                        tripData = normalizeTripData(JSON.parse(localFallback));
+                    } else {
+                        tripData = getDefaultTripData();
+                    }
+                    await pushToFirebase();
+                    renderAll();
+                }
+                updateSyncStatusUI('cloud', false);
+            } catch (err) {
+                console.error("Firebase 讀取失敗:", err);
+                updateSyncStatusUI('cloud', true);
+                if (isInitial) {
+                    const localFallback = localStorage.getItem(getLocalStorageKey(currentRoomId));
+                    if (localFallback) {
+                        tripData = normalizeTripData(JSON.parse(localFallback));
+                    }
+                    renderAll();
+                }
+            }
+        }
+
+        async function pushToFirebase() {
+            const serialized = JSON.stringify(tripData);
+            lastSyncedJson = serialized;
+            localStorage.setItem(getLocalStorageKey(currentRoomId), serialized);
+
+            if (!activeFirebaseUrl) return;
+
+            isWritingToCloud = true;
+            const endpoint = `${activeFirebaseUrl}/rooms/${currentRoomId}.json`;
+            try {
+                const res = await fetch(endpoint, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: serialized
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                updateSyncStatusUI('cloud', false);
+            } catch (err) {
+                console.error("Firebase 寫入失敗:", err);
+                updateSyncStatusUI('cloud', true);
+                showToast("⚠️ 雲端寫入失敗，請檢查資料庫權限或網址");
+            } finally {
+                isWritingToCloud = false;
+            }
+        }
+
+        function saveAndSync() {
+            renderAll();
+            pushToFirebase();
+        }
+
+        // 確保 Firebase 回傳的物件陣列欄位不因空陣列被轉為 undefined
+        function normalizeTripData(raw) {
+            const def = getDefaultTripData();
+            return {
+                title: raw.title || def.title,
+                flights: { ...def.flights, ...(raw.flights || {}) },
+                discuss: Array.isArray(raw.discuss) ? raw.discuss : (raw.discuss ? Object.values(raw.discuss) : []),
+                dayHotels: raw.dayHotels || {},
+                itinerary: Array.isArray(raw.itinerary) ? raw.itinerary : (raw.itinerary ? Object.values(raw.itinerary) : []),
+                coupons: Array.isArray(raw.coupons) ? raw.coupons : (raw.coupons ? Object.values(raw.coupons) : []),
+                finance: {
+                    currency: raw.finance?.currency || "JPY",
+                    rate: raw.finance?.rate ?? 0.215,
+                    members: Array.isArray(raw.finance?.members) && raw.finance.members.length > 0 ? raw.finance.members : ["我", "旅伴A"],
+                    expenses: Array.isArray(raw.finance?.expenses) ? raw.finance.expenses : (raw.finance?.expenses ? Object.values(raw.finance.expenses) : [])
+                },
+                checklist: Array.isArray(raw.checklist) ? raw.checklist : (raw.checklist ? Object.values(raw.checklist) : [])
+            };
+        }
+
+        // =========================================================================
+        // 雲端連線設定 & 房間管理操作
+        // =========================================================================
+        window.openCloudModal = function () {
+            document.getElementById('input-firebase-url').value = activeFirebaseUrl;
+            document.getElementById('cloud-test-result').classList.add('hidden');
+            openModal('modal-cloud');
+        };
+
+        window.testFirebaseConnection = async function () {
+            const rawUrl = document.getElementById('input-firebase-url').value.trim().replace(/\/+$/, "");
+            const resultEl = document.getElementById('cloud-test-result');
+            resultEl.classList.remove('hidden');
+
+            if (!rawUrl || !rawUrl.startsWith('https://')) {
+                resultEl.className = "text-xs text-center font-semibold text-rose-600";
+                resultEl.textContent = "❌ 請輸入正確的 https:// 開頭 Firebase Realtime Database 網址";
+                return;
+            }
+
+            resultEl.className = "text-xs text-center font-medium text-beige-muted";
+            resultEl.textContent = "⏳ 正在測試連線至 Firebase...";
+
+            try {
+                const testRes = await fetch(`${rawUrl}/_connection_test.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ping: Date.now() })
+                });
+                if (testRes.ok) {
+                    resultEl.className = "text-xs text-center font-bold text-emerald-600";
+                    resultEl.textContent = "✅ 連線成功！資料庫可正常讀寫，請點擊「儲存並啟用同步」。";
+                } else {
+                    resultEl.className = "text-xs text-center font-bold text-rose-600";
+                    resultEl.textContent = `❌ 連線遭拒 (HTTP ${testRes.status})，請確認 Firebase Rules 設為公開讀寫。`;
+                }
+            } catch (err) {
+                resultEl.className = "text-xs text-center font-bold text-rose-600";
+                resultEl.textContent = "❌ 無法連線至此網址，請檢查網址是否拼寫正確。";
+            }
+        };
+
+        window.saveFirebaseUrlSetting = async function () {
+            const rawUrl = document.getElementById('input-firebase-url').value.trim().replace(/\/+$/, "");
+            if (!rawUrl) {
+                showToast("⚠️ 請輸入 Firebase Realtime Database 網址");
+                return;
+            }
+            activeFirebaseUrl = rawUrl;
+            localStorage.setItem('voyage_custom_firebase_url', activeFirebaseUrl);
+            closeModal('modal-cloud');
+            showToast("☁️ 已啟用 Firebase 雲端即時共同編輯！");
+            await initStorageAndSync();
+        };
+
+        window.clearFirebaseUrlSetting = function () {
+            activeFirebaseUrl = "";
+            localStorage.removeItem('voyage_custom_firebase_url');
+            document.getElementById('input-firebase-url').value = "";
+            closeModal('modal-cloud');
+            initStorageAndSync();
+            showToast("已切換回本地儲存模式");
+        };
+
+        window.openRoomModal = function () {
+            document.getElementById('modal-room-display').textContent = currentRoomId;
+            document.getElementById('input-join-room-code').value = "";
+            openModal('modal-room');
+        };
+
+        window.copyRoomShareLink = function () {
+            const shareUrl = new URL(window.location.href);
+            shareUrl.searchParams.set('room', currentRoomId);
+            if (activeFirebaseUrl) {
+                shareUrl.searchParams.set('db', activeFirebaseUrl);
+            }
+            const msg = `一起來編輯「${tripData.title}」旅遊行程！\n房間代碼：${currentRoomId}\n共用連結：${shareUrl.toString()}`;
+            copyTextToClipboard(msg);
+            showToast("🔗 已複製房間代碼與專屬共用連結！");
+        };
+
+        window.joinRoomCode = function () {
+            const code = document.getElementById('input-join-room-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+            if (!code) {
+                showToast("⚠️ 請輸入英數字房間代碼");
+                return;
+            }
+            currentRoomId = code;
+            lastSyncedJson = "";
+            closeModal('modal-room');
+            initStorageAndSync();
+            showToast(`🚀 已切換至房間：${currentRoomId}`);
+        };
+
+        window.createFreshRoom = function () {
+            const newCode = "TRIP" + Math.floor(1000 + Math.random() * 9000);
+            currentRoomId = newCode;
+            tripData = getDefaultTripData();
+            tripData.title = "全新出國旅遊計畫";
+            tripData.discuss = [];
+            tripData.itinerary = [];
+            tripData.dayHotels = {};
+            tripData.coupons = [];
+            tripData.finance.expenses = [];
+            lastSyncedJson = "";
+            closeModal('modal-room');
+            saveAndSync();
+            initStorageAndSync();
+            showToast(`✨ 已建立全新房間：${newCode}`);
+        };
+
+        // =========================================================================
+        // 日期計算連動引擎 (由分頁 1 去回程日期自動產生 Day 1 ~ Day N)
+        // =========================================================================
+        function recalculateDays() {
+            const outStr = tripData.flights.outDate || "2026-11-10";
+            const inStr = tripData.flights.inDate || "2026-11-14";
+            const start = new Date(outStr + "T00:00:00");
+            const end = new Date(inStr + "T00:00:00");
+            const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+
+            computedDays = [];
+            if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) {
+                computedDays.push({ dayNum: 1, date: outStr, shortDate: outStr.slice(5), weekday: "" });
+            } else {
+                let curr = new Date(start);
+                let idx = 1;
+                while (curr <= end && idx <= 30) {
+                    const yyyy = curr.getFullYear();
+                    const mm = String(curr.getMonth() + 1).padStart(2, '0');
+                    const dd = String(curr.getDate()).padStart(2, '0');
+                    const iso = `${yyyy}-${mm}-${dd}`;
+                    computedDays.push({
+                        dayNum: idx,
+                        date: iso,
+                        shortDate: `${mm}/${dd}`,
+                        weekday: weekdays[curr.getDay()]
+                    });
+                    curr.setDate(curr.getDate() + 1);
+                    idx++;
+                }
+            }
+
+            if (!computedDays.some(d => d.date === selectedItineraryDate)) {
+                selectedItineraryDate = computedDays[0].date;
+            }
+
+            // 同步更新全站所有日期下拉選單
+            document.querySelectorAll('.trip-date-select').forEach(sel => {
+                const prev = sel.value;
+                sel.innerHTML = computedDays.map(d =>
+                    `<option value="${d.date}">Day ${d.dayNum} · ${d.shortDate} (週${d.weekday})</option>`
+                ).join('');
+                if (computedDays.some(d => d.date === prev)) {
+                    sel.value = prev;
+                }
+            });
+        }
+
+        // =========================================================================
+        // 全站渲染總管
+        // =========================================================================
+        function renderAll() {
+            recalculateDays();
+            renderHeaderAndFlights();
+            renderDiscussTab();
+            renderItineraryTab();
+            renderCouponsTab();
+            renderExpensesTab();
+            renderChecklistTab();
+            lucide.createIcons();
+        }
+
+        // 1. 頂部標題與分頁 1：航班渲染
+        window.editTripTitle = function () {
+            document.getElementById('input-edit-trip-title').value = tripData.title;
+            openModal('modal-trip-title');
+        };
+
+        window.saveTripTitle = function () {
+            const val = document.getElementById('input-edit-trip-title').value.trim();
+            if (val) {
+                tripData.title = val;
+                closeModal('modal-trip-title');
+                saveAndSync();
+                showToast("✅ 已更新旅程名稱");
+            }
+        };
+
+        function renderHeaderAndFlights() {
+            const f = tripData.flights;
+            const totalDays = computedDays.length;
+            const totalNights = Math.max(0, totalDays - 1);
+
+            document.getElementById('header-trip-title').textContent = tripData.title;
+            document.getElementById('header-trip-dates').textContent = `${f.outDate} ~ ${f.inDate} · ${totalDays}天${totalNights}夜`;
+            document.getElementById('trip-duration-badge').textContent = `${totalDays} 天 ${totalNights} 夜`;
+
+            const outDayObj = computedDays[0];
+            const inDayObj = computedDays[computedDays.length - 1];
+
+            document.getElementById('view-out-airline').textContent = f.outAirline || "去程航班";
+            document.getElementById('view-out-date').textContent = `${f.outDate} ${outDayObj?.weekday ? `(週${outDayObj.weekday})` : ''}`;
+            document.getElementById('view-out-airport').textContent = f.outAirport || "出發地 ➔ 目的地";
+            document.getElementById('view-out-time').textContent = f.outTime || "--:--";
+            document.getElementById('view-out-note').textContent = f.outNote || "";
+
+            document.getElementById('view-in-airline').textContent = f.inAirline || "回程航班";
+            document.getElementById('view-in-date').textContent = `${f.inDate} ${inDayObj?.weekday ? `(週${inDayObj.weekday})` : ''}`;
+            document.getElementById('view-in-airport').textContent = f.inAirport || "目的地 ➔ 出發地";
+            document.getElementById('view-in-time').textContent = f.inTime || "--:--";
+            document.getElementById('view-in-note').textContent = f.inNote || "";
+
+            // 填入編輯表單
+            document.getElementById('in-out-airline').value = f.outAirline || "";
+            document.getElementById('in-out-date').value = f.outDate || "";
+            document.getElementById('in-out-airport').value = f.outAirport || "";
+            document.getElementById('in-out-time').value = f.outTime || "";
+            document.getElementById('in-out-note').value = f.outNote || "";
+
+            document.getElementById('in-in-airline').value = f.inAirline || "";
+            document.getElementById('in-in-date').value = f.inDate || "";
+            document.getElementById('in-in-airport').value = f.inAirport || "";
+            document.getElementById('in-in-time').value = f.inTime || "";
+            document.getElementById('in-in-note').value = f.inNote || "";
+        }
+
+        window.saveFlightsAndSyncDates = function () {
+            const outD = document.getElementById('in-out-date').value;
+            const inD = document.getElementById('in-in-date').value;
+            if (outD && inD && inD < outD) {
+                showToast("⚠️ 回程日期不可早於去程日期");
+                return;
+            }
+            tripData.flights = {
+                outAirline: document.getElementById('in-out-airline').value.trim(),
+                outDate: outD,
+                outAirport: document.getElementById('in-out-airport').value.trim(),
+                outTime: document.getElementById('in-out-time').value.trim(),
+                outNote: document.getElementById('in-out-note').value.trim(),
+                inAirline: document.getElementById('in-in-airline').value.trim(),
+                inDate: inD,
+                inAirport: document.getElementById('in-in-airport').value.trim(),
+                inTime: document.getElementById('in-in-time').value.trim(),
+                inNote: document.getElementById('in-in-note').value.trim()
+            };
+            saveAndSync();
+            showToast("✅ 航班資訊與全站日期已同步更新！");
+        };
+
+        // 2. 分頁 2：行程討論（許願池與投票）
+        function renderDiscussTab() {
+            const container = document.getElementById('discuss-list');
+            const filtered = tripData.discuss
+                .filter(item => discussFilter === "ALL" || item.category === discussFilter)
+                .sort((a, b) => (b.likes?.length || 0) - (a.likes?.length || 0));
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-beige-border text-xs text-beige-muted">此分類目前沒有候選項目，點擊右上角「新增項目」與旅伴討論吧！</div>`;
+                return;
+            }
+
+            const catEmoji = { "飯店": "🏨", "餐廳": "🍽️", "景點": "🎡", "甜點店": "🍰" };
+
+            container.innerHTML = filtered.map(item => {
+                const likes = Array.isArray(item.likes) ? item.likes : [];
+                const isLiked = likes.includes(deviceId);
+                const dayObj = computedDays.find(d => d.date === item.date);
+                const dateBadge = dayObj ? `Day ${dayObj.dayNum} (${dayObj.shortDate})` : (item.date || "日期未定");
+
+                return `
+                <div class="bg-white rounded-3xl p-4 border border-beige-border warm-shadow space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-[11px] font-bold bg-beige-accentLight text-beige-accent px-2.5 py-0.5 rounded-full">${catEmoji[item.category] || "📍"} ${escapeHtml(item.category)}</span>
+                                <span class="text-[11px] font-medium bg-beige-bg text-beige-muted px-2 py-0.5 rounded-full">${dateBadge}${item.time ? ` · ${escapeHtml(item.time)}` : ""}</span>
+                                ${item.author ? `<span class="text-[11px] text-beige-muted">by ${escapeHtml(item.author)}</span>` : ""}
+                            </div>
+                            <h3 class="font-bold text-base text-beige-text leading-snug">${escapeHtml(item.name)}</h3>
+                        </div>
+
+                        <!-- 按讚愛心計數器 -->
+                        <button onclick="toggleDiscussLike('${item.id}')" class="flex flex-col items-center justify-center px-3 py-1.5 rounded-2xl border transition active:scale-90 shrink-0 ${isLiked ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-beige-bg border-beige-border text-beige-muted"}">
+                            <i data-lucide="heart" class="w-4 h-4 ${isLiked ? "fill-rose-500 text-rose-500" : ""}"></i>
+                            <span class="text-xs font-bold mt-0.5">${likes.length}</span>
+                        </button>
+                    </div>
+
+                    ${item.note ? `<p class="text-xs text-beige-muted bg-beige-bg/80 p-2.5 rounded-2xl leading-relaxed">${escapeHtml(item.note)}</p>` : ""}
+
+                    <div class="flex items-center justify-between pt-1.5 border-t border-beige-border/60 gap-2">
+                        <div class="flex items-center gap-1.5">
+                            ${item.map ? `
+                            <a href="${escapeHtml(item.map)}" target="_blank" rel="noopener" class="text-xs font-semibold text-beige-accent flex items-center gap-1 bg-beige-accentLight/80 px-2.5 py-1.5 rounded-xl hover:bg-beige-accent hover:text-white transition">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Google Maps
+                            </a>` : ""}
+                            <button onclick="openDiscussModal('${item.id}')" class="text-xs font-medium text-beige-muted hover:text-beige-text px-2 py-1.5 rounded-xl flex items-center gap-1">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i> 編輯
+                            </button>
+                            <button onclick="deleteDiscussCard('${item.id}')" class="text-xs font-medium text-beige-muted hover:text-rose-500 p-1.5 rounded-xl">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <button onclick="openPromoteModal('${item.id}')" class="bg-beige-text hover:bg-beige-accent text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1 active:scale-95 transition shrink-0">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> 加入每日行程
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        window.setDiscussFilter = function (cat) {
+            discussFilter = cat;
+            document.querySelectorAll('.discuss-filter-btn').forEach(btn => {
+                if (btn.dataset.filter === cat) {
+                    btn.className = "discuss-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-beige-text text-white transition shrink-0";
+                } else {
+                    btn.className = "discuss-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-beige-text border border-beige-border transition shrink-0";
+                }
+            });
+            renderDiscussTab();
+            lucide.createIcons();
+        };
+
+        window.toggleDiscussLike = function (id) {
+            const item = tripData.discuss.find(d => d.id === id);
+            if (!item) return;
+            if (!Array.isArray(item.likes)) item.likes = [];
+            const idx = item.likes.indexOf(deviceId);
+            if (idx > -1) item.likes.splice(idx, 1);
+            else item.likes.push(deviceId);
+            saveAndSync();
+        };
+
+        window.openDiscussModal = function (id = null) {
+            recalculateDays();
+            document.getElementById('modal-discuss-heading').textContent = id ? "編輯討論項目" : "新增討論項目";
+            if (id) {
+                const item = tripData.discuss.find(d => d.id === id);
+                document.getElementById('discuss-edit-id').value = item.id;
+                document.getElementById('discuss-cat').value = item.category;
+                document.getElementById('discuss-author').value = item.author || "";
+                document.getElementById('discuss-name').value = item.name;
+                document.getElementById('discuss-date').value = item.date || computedDays[0].date;
+                document.getElementById('discuss-time').value = item.time || "";
+                document.getElementById('discuss-map').value = item.map || "";
+                document.getElementById('discuss-note').value = item.note || "";
+            } else {
+                document.getElementById('discuss-edit-id').value = "";
+                document.getElementById('discuss-cat').value = discussFilter !== "ALL" ? discussFilter : "餐廳";
+                document.getElementById('discuss-author').value = "";
+                document.getElementById('discuss-name').value = "";
+                document.getElementById('discuss-date').value = selectedItineraryDate || computedDays[0].date;
+                document.getElementById('discuss-time').value = "";
+                document.getElementById('discuss-map').value = "";
+                document.getElementById('discuss-note').value = "";
+            }
+            openModal('modal-discuss');
+        };
+
+        window.saveDiscussCard = function (e) {
+            e.preventDefault();
+            const id = document.getElementById('discuss-edit-id').value;
+            const payload = {
+                id: id || "d_" + Date.now(),
+                category: document.getElementById('discuss-cat').value,
+                author: document.getElementById('discuss-author').value.trim(),
+                name: document.getElementById('discuss-name').value.trim(),
+                date: document.getElementById('discuss-date').value,
+                time: document.getElementById('discuss-time').value.trim(),
+                map: document.getElementById('discuss-map').value.trim(),
+                note: document.getElementById('discuss-note').value.trim()
+            };
+
+            if (id) {
+                const idx = tripData.discuss.findIndex(d => d.id === id);
+                payload.likes = tripData.discuss[idx]?.likes || [];
+                tripData.discuss[idx] = payload;
+            } else {
+                payload.likes = [deviceId];
+                tripData.discuss.unshift(payload);
+            }
+            closeModal('modal-discuss');
+            saveAndSync();
+            showToast("✅ 已儲存並同步至許願池");
+        };
+
+        window.deleteDiscussCard = function (id) {
+            tripData.discuss = tripData.discuss.filter(d => d.id !== id);
+            saveAndSync();
+            showToast("已刪除討論項目");
+        };
+
+        // 許願池「＋加入每日行程」排程彈窗
+        window.openPromoteModal = function (id) {
+            recalculateDays();
+            const item = tripData.discuss.find(d => d.id === id);
+            if (!item) return;
+
+            document.getElementById('promote-discuss-id').value = item.id;
+            document.getElementById('promote-cat-badge').textContent = item.category;
+            document.getElementById('promote-item-name').textContent = item.name;
+            document.getElementById('promote-target-date').value = computedDays.some(d => d.date === item.date) ? item.date : computedDays[0].date;
+
+            const isHotel = item.category === "飯店";
+            document.getElementById('modal-promote-title').textContent = isHotel ? "設為當日住宿飯店" : "排入每日行程時間軸";
+            document.getElementById('promote-non-hotel-fields').classList.toggle('hidden', isHotel);
+
+            if (!isHotel) {
+                const timeMatch = (item.time || "").match(/\d{1,2}:\d{2}/);
+                document.getElementById('promote-time').value = timeMatch ? timeMatch[0].padStart(5, '0') : "12:00";
+                document.getElementById('promote-duration').value = item.category === "餐廳" ? "1.5 小時" : "1 小時";
+                document.getElementById('promote-transport').value = "公車/地鐵";
+            }
+
+            openModal('modal-promote');
+        };
+
+        window.confirmPromoteToItinerary = function (e) {
+            e.preventDefault();
+            const id = document.getElementById('promote-discuss-id').value;
+            const item = tripData.discuss.find(d => d.id === id);
+            if (!item) return;
+
+            const targetDate = document.getElementById('promote-target-date').value;
+            selectedItineraryDate = targetDate;
+
+            if (item.category === "飯店") {
+                tripData.dayHotels[targetDate] = {
+                    name: item.name,
+                    map: item.map || "",
+                    note: item.note || ""
+                };
+                closeModal('modal-promote');
+                saveAndSync();
+                switchTab('itinerary');
+                showToast(`🏨 已將「${item.name}」設為當日住宿！`);
+            } else {
+                tripData.itinerary.push({
+                    id: "i_" + Date.now(),
+                    date: targetDate,
+                    time: document.getElementById('promote-time').value || "12:00",
+                    name: item.name,
+                    transport: document.getElementById('promote-transport').value,
+                    duration: document.getElementById('promote-duration').value.trim(),
+                    map: item.map || "",
+                    note: item.note || ""
+                });
+                closeModal('modal-promote');
+                saveAndSync();
+                switchTab('itinerary');
+                showToast(`📅 已將「${item.name}」排入每日行程！`);
+            }
+        };
+
+        // 3. 分頁 3：每日行程（時間軸與住宿）
+        function renderItineraryTab() {
+            const bar = document.getElementById('day-selector-bar');
+            bar.innerHTML = computedDays.map(d => {
+                const active = d.date === selectedItineraryDate;
+                return `
+                <button onclick="selectItineraryDay('${d.date}')" class="px-4 py-2.5 rounded-2xl border text-left shrink-0 transition ${active ? "bg-beige-accent text-white border-beige-accent shadow-sm" : "bg-white text-beige-text border-beige-border"}">
+                    <div class="text-xs font-bold">Day ${d.dayNum}</div>
+                    <div class="text-[11px] ${active ? "text-white/90" : "text-beige-muted"}">${d.shortDate} (週${d.weekday})</div>
+                </button>`;
+            }).join('');
+
+            const currDay = computedDays.find(d => d.date === selectedItineraryDate) || computedDays[0];
+            document.getElementById('current-day-title').textContent = `Day ${currDay.dayNum} (${currDay.shortDate} 週${currDay.weekday}) 時間軸`;
+
+            // 當日住宿卡片渲染
+            const hotel = tripData.dayHotels[selectedItineraryDate];
+            const hotelBox = document.getElementById('current-day-hotel-box');
+            if (hotel && hotel.name) {
+                hotelBox.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 pt-1">
+                        <div>
+                            <div class="font-bold text-sm text-beige-text">${escapeHtml(hotel.name)}</div>
+                            ${hotel.note ? `<p class="text-xs text-beige-muted mt-0.5">${escapeHtml(hotel.note)}</p>` : ""}
+                        </div>
+                        ${hotel.map ? `
+                        <a href="${escapeHtml(hotel.map)}" target="_blank" rel="noopener" class="text-xs font-semibold text-beige-accent bg-beige-accentLight px-2.5 py-1.5 rounded-xl flex items-center gap-1 shrink-0">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 地圖
+                        </a>` : ""}
+                    </div>
+                `;
+            } else {
+                hotelBox.innerHTML = `<p class="text-xs text-beige-muted pt-1">尚未設定當日住宿（可從許願池帶入或手動輸入）</p>`;
+            }
+
+            // 垂直時間軸行程列表（依時間先後排序）
+            const nodes = tripData.itinerary
+                .filter(i => i.date === selectedItineraryDate)
+                .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+
+            const timeline = document.getElementById('itinerary-timeline');
+            if (nodes.length === 0) {
+                timeline.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-beige-border text-xs text-beige-muted">這天還沒有安排行程，點擊上方「新增行程」或從「討論」分頁匯入吧！</div>`;
+                return;
+            }
+
+            const transportColors = {
+                "步行": { icon: "🚶", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+                "公車/地鐵": { icon: "🚇", cls: "bg-sky-50 text-sky-700 border-sky-200" },
+                "計程車/包車": { icon: "🚕", cls: "bg-amber-50 text-amber-800 border-amber-200" }
+            };
+
+            timeline.innerHTML = nodes.map(node => {
+                const tr = transportColors[node.transport] || { icon: "🚇", cls: "bg-beige-bg text-beige-text border-beige-border" };
+                return `
+                <div class="bg-white rounded-3xl p-4 border border-beige-border warm-shadow flex gap-3.5">
+                    <div class="flex flex-col items-center shrink-0 w-14 pt-0.5">
+                        <span class="font-mono font-bold text-sm text-beige-accent">${escapeHtml(node.time || "--:--")}</span>
+                        <div class="w-0.5 flex-1 bg-beige-border my-1.5"></div>
+                        ${node.duration ? `<span class="text-[10px] text-beige-muted bg-beige-bg px-1.5 py-0.5 rounded-md text-center leading-tight">${escapeHtml(node.duration)}</span>` : ""}
+                    </div>
+
+                    <div class="flex-1 min-w-0 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <h4 class="font-bold text-sm text-beige-text leading-snug">${escapeHtml(node.name)}</h4>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${tr.cls}">${tr.icon} ${escapeHtml(node.transport || "公車/地鐵")}</span>
+                        </div>
+
+                        ${node.note ? `<p class="text-xs text-beige-muted leading-relaxed">${escapeHtml(node.note)}</p>` : ""}
+
+                        <div class="flex items-center justify-between pt-1">
+                            ${node.map ? `
+                            <a href="${escapeHtml(node.map)}" target="_blank" rel="noopener" class="text-xs font-semibold text-beige-accent flex items-center gap-1 bg-beige-accentLight/80 px-2.5 py-1 rounded-xl">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 開啟地圖
+                            </a>` : "<span></span>"}
+
+                            <div class="flex items-center gap-1">
+                                <button onclick="openItineraryModal('${node.id}')" class="p-1.5 text-beige-muted hover:text-beige-text"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                <button onclick="deleteItineraryNode('${node.id}')" class="p-1.5 text-beige-muted hover:text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        window.selectItineraryDay = function (date) {
+            selectedItineraryDate = date;
+            renderItineraryTab();
+            lucide.createIcons();
+        };
+
+        window.openHotelAssignModal = function () {
+            const hotels = tripData.discuss.filter(d => d.category === "飯店");
+            const optBox = document.getElementById('hotel-wishlist-options');
+            if (hotels.length === 0) {
+                optBox.innerHTML = `<p class="text-xs text-beige-muted bg-beige-bg p-3 rounded-xl">許願池尚無「飯店」項目，請在下方手動輸入或先到討論頁新增。</p>`;
+            } else {
+                optBox.innerHTML = hotels.map(h => `
+                    <button type="button" onclick="applyHotelFromWishlist('${h.id}')" class="w-full text-left bg-beige-bg hover:bg-beige-accentLight p-3 rounded-2xl border border-beige-border transition">
+                        <div class="font-bold text-xs text-beige-text">🏨 ${escapeHtml(h.name)}</div>
+                        <div class="text-[11px] text-beige-muted truncate mt-0.5">${escapeHtml(h.note || "點擊套用為當日住宿")}</div>
+                    </button>
+                `).join('');
+            }
+
+            const curr = tripData.dayHotels[selectedItineraryDate] || {};
+            document.getElementById('hotel-manual-name').value = curr.name || "";
+            document.getElementById('hotel-manual-map').value = curr.map || "";
+            document.getElementById('hotel-manual-note').value = curr.note || "";
+            openModal('modal-hotel-assign');
+        };
+
+        window.applyHotelFromWishlist = function (id) {
+            const h = tripData.discuss.find(d => d.id === id);
+            if (!h) return;
+            tripData.dayHotels[selectedItineraryDate] = {
+                name: h.name,
+                map: h.map || "",
+                note: h.note || ""
+            };
+            closeModal('modal-hotel-assign');
+            saveAndSync();
+            showToast(`🏨 已套用住宿：${h.name}`);
+        };
+
+        window.saveManualDayHotel = function (e) {
+            e.preventDefault();
+            const name = document.getElementById('hotel-manual-name').value.trim();
+            if (!name) {
+                delete tripData.dayHotels[selectedItineraryDate];
+            } else {
+                tripData.dayHotels[selectedItineraryDate] = {
+                    name,
+                    map: document.getElementById('hotel-manual-map').value.trim(),
+                    note: document.getElementById('hotel-manual-note').value.trim()
+                };
+            }
+            closeModal('modal-hotel-assign');
+            saveAndSync();
+            showToast("🏨 已更新當日住宿資訊");
+        };
+
+        window.openItineraryModal = function (id = null) {
+            recalculateDays();
+            document.getElementById('modal-itinerary-heading').textContent = id ? "編輯行程節點" : "新增行程節點";
+            if (id) {
+                const node = tripData.itinerary.find(i => i.id === id);
+                document.getElementById('itin-edit-id').value = node.id;
+                document.getElementById('itin-date').value = node.date;
+                document.getElementById('itin-time').value = node.time;
+                document.getElementById('itin-name').value = node.name;
+                document.getElementById('itin-transport').value = node.transport || "公車/地鐵";
+                document.getElementById('itin-duration').value = node.duration || "";
+                document.getElementById('itin-map').value = node.map || "";
+                document.getElementById('itin-note').value = node.note || "";
+            } else {
+                document.getElementById('itin-edit-id').value = "";
+                document.getElementById('itin-date').value = selectedItineraryDate;
+                document.getElementById('itin-time').value = "10:00";
+                document.getElementById('itin-name').value = "";
+                document.getElementById('itin-transport').value = "公車/地鐵";
+                document.getElementById('itin-duration').value = "1.5 小時";
+                document.getElementById('itin-map').value = "";
+                document.getElementById('itin-note').value = "";
+            }
+            openModal('modal-itinerary');
+        };
+
+        window.saveItineraryNode = function (e) {
+            e.preventDefault();
+            const id = document.getElementById('itin-edit-id').value;
+            const dateVal = document.getElementById('itin-date').value;
+            const payload = {
+                id: id || "i_" + Date.now(),
+                date: dateVal,
+                time: document.getElementById('itin-time').value,
+                name: document.getElementById('itin-name').value.trim(),
+                transport: document.getElementById('itin-transport').value,
+                duration: document.getElementById('itin-duration').value.trim(),
+                map: document.getElementById('itin-map').value.trim(),
+                note: document.getElementById('itin-note').value.trim()
+            };
+
+            if (id) {
+                const idx = tripData.itinerary.findIndex(i => i.id === id);
+                tripData.itinerary[idx] = payload;
+            } else {
+                tripData.itinerary.push(payload);
+            }
+            selectedItineraryDate = dateVal;
+            closeModal('modal-itinerary');
+            saveAndSync();
+            showToast("✅ 行程時間軸已更新");
+        };
+
+        window.deleteItineraryNode = function (id) {
+            tripData.itinerary = tripData.itinerary.filter(i => i.id !== id);
+            saveAndSync();
+            showToast("已刪除行程項目");
+        };
+
+        // 4. 分頁 4：優惠券（圖文共享夾）
+        function renderCouponsTab() {
+            const list = document.getElementById('coupons-list');
+            if (tripData.coupons.length === 0) {
+                list.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-beige-border text-xs text-beige-muted">尚未新增任何優惠券，點擊右上角上傳折扣碼或截圖與旅伴共用吧！</div>`;
+                return;
+            }
+
+            list.innerHTML = tripData.coupons.map(c => `
+                <div class="bg-white rounded-3xl border border-beige-border warm-shadow overflow-hidden">
+                    <div class="p-4 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider bg-beige-accentLight text-beige-accent px-2 py-0.5 rounded-md">SHARED COUPON</span>
+                                <h3 class="font-bold text-base text-beige-text mt-1">${escapeHtml(c.title)}</h3>
+                            </div>
+                            <div class="flex gap-1 shrink-0">
+                                <button onclick="openCouponModal('${c.id}')" class="p-1.5 rounded-xl bg-beige-bg text-beige-muted hover:text-beige-text"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                <button onclick="deleteCouponCard('${c.id}')" class="p-1.5 rounded-xl bg-beige-bg text-beige-muted hover:text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </div>
+                        ${c.store ? `<p class="text-xs font-semibold text-beige-accent">${escapeHtml(c.store)}</p>` : ""}
+                        ${c.desc ? `<p class="text-xs text-beige-muted leading-relaxed">${escapeHtml(c.desc)}</p>` : ""}
+                    </div>
+                    ${c.image ? `
+                    <div onclick="openLightbox('${c.id}')" class="border-t border-dashed border-beige-border bg-beige-bg/60 p-3 cursor-pointer">
+                        <img src="${c.image}" alt="優惠券條碼" class="max-h-44 mx-auto rounded-xl object-contain">
+                        <p class="text-[11px] text-center text-beige-accent font-semibold mt-1.5 flex items-center justify-center gap-1">
+                            <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i> 點擊放大檢視條碼 / QR Code
+                        </p>
+                    </div>` : ""}
+                </div>
+            `).join('');
+        }
+
+        window.openCouponModal = function (id = null) {
+            document.getElementById('modal-coupon-heading').textContent = id ? "編輯優惠券" : "新增共享優惠券";
+            document.getElementById('coupon-file-input').value = "";
+            if (id) {
+                const c = tripData.coupons.find(x => x.id === id);
+                document.getElementById('coupon-edit-id').value = c.id;
+                document.getElementById('coupon-title').value = c.title;
+                document.getElementById('coupon-store').value = c.store || "";
+                document.getElementById('coupon-desc').value = c.desc || "";
+                document.getElementById('coupon-base64').value = c.image || "";
+                if (c.image) {
+                    document.getElementById('coupon-preview-img').src = c.image;
+                    document.getElementById('coupon-preview-wrap').classList.remove('hidden');
+                } else {
+                    document.getElementById('coupon-preview-wrap').classList.add('hidden');
+                }
+            } else {
+                document.getElementById('coupon-edit-id').value = "";
+                document.getElementById('coupon-title').value = "";
+                document.getElementById('coupon-store').value = "";
+                document.getElementById('coupon-desc').value = "";
+                document.getElementById('coupon-base64').value = "";
+                document.getElementById('coupon-preview-wrap').classList.add('hidden');
+            }
+            openModal('modal-coupon');
+        };
+
+        // 圖片壓縮為 Base64 (限制寬度 720px、品質 0.72，確保順利存入 Firebase Realtime Database)
+        window.compressCouponImage = function (event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const canvas = document.createElement('canvas');
+                    const MAX_W = 720;
+                    const scale = Math.min(1, MAX_W / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                    document.getElementById('coupon-base64').value = dataUrl;
+                    document.getElementById('coupon-preview-img').src = dataUrl;
+                    document.getElementById('coupon-preview-wrap').classList.remove('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.removeCouponPreviewImage = function () {
+            document.getElementById('coupon-base64').value = "";
+            document.getElementById('coupon-file-input').value = "";
+            document.getElementById('coupon-preview-wrap').classList.add('hidden');
+        };
+
+        window.saveCouponCard = function (e) {
+            e.preventDefault();
+            const id = document.getElementById('coupon-edit-id').value;
+            const payload = {
+                id: id || "c_" + Date.now(),
+                title: document.getElementById('coupon-title').value.trim(),
+                store: document.getElementById('coupon-store').value.trim(),
+                desc: document.getElementById('coupon-desc').value.trim(),
+                image: document.getElementById('coupon-base64').value
+            };
+            if (id) {
+                const idx = tripData.coupons.findIndex(c => c.id === id);
+                tripData.coupons[idx] = payload;
+            } else {
+                tripData.coupons.unshift(payload);
+            }
+            closeModal('modal-coupon');
+            saveAndSync();
+            showToast("🎟️ 優惠券已儲存並同步給旅伴");
+        };
+
+        window.deleteCouponCard = function (id) {
+            tripData.coupons = tripData.coupons.filter(c => c.id !== id);
+            saveAndSync();
+            showToast("已刪除優惠券");
+        };
+
+        window.openLightbox = function (id) {
+            const c = tripData.coupons.find(x => x.id === id);
+            if (!c || !c.image) return;
+            document.getElementById('lightbox-img').src = c.image;
+            document.getElementById('lightbox-title').textContent = c.title;
+            openModal('modal-lightbox');
+        };
+
+        // 5. 分頁 5：記帳與自動算分帳（貪婪演算法結算）
+        function renderExpensesTab() {
+            const fin = tripData.finance;
+            document.getElementById('select-foreign-currency').value = fin.currency;
+            document.getElementById('input-exchange-rate').value = fin.rate;
+            document.getElementById('exp-foreign-opt').textContent = fin.currency;
+
+            document.getElementById('member-badges-bar').innerHTML = fin.members.map(m =>
+                `<span class="text-[11px] font-semibold bg-beige-bg border border-beige-border px-2.5 py-1 rounded-full text-beige-text">👤 ${escapeHtml(m)}</span>`
+            ).join('');
+
+            let totalTwd = 0;
+            let totalForeignRaw = 0;
+            let totalTwdRaw = 0;
+            const catTotals = { "餐飲": 0, "交通": 0, "購物": 0, "住宿": 0, "其他": 0 };
+
+            const paidMap = {};
+            const owedMap = {};
+            fin.members.forEach(m => { paidMap[m] = 0; owedMap[m] = 0; });
+
+            fin.expenses.forEach(exp => {
+                const amt = Number(exp.amount) || 0;
+                const twdVal = exp.currency === "TWD" ? amt : amt * (Number(fin.rate) || 0);
+
+                if (exp.currency === "TWD") totalTwdRaw += amt;
+                else totalForeignRaw += amt;
+
+                totalTwd += twdVal;
+                catTotals[exp.category] = (catTotals[exp.category] || 0) + twdVal;
+
+                if (paidMap[exp.payer] !== undefined) {
+                    paidMap[exp.payer] += twdVal;
+                }
+
+                const splitList = (Array.isArray(exp.splitAmong) && exp.splitAmong.length > 0) ? exp.splitAmong : fin.members;
+                const validSplitters = splitList.filter(s => owedMap[s] !== undefined);
+                if (validSplitters.length > 0) {
+                    const perPerson = twdVal / validSplitters.length;
+                    validSplitters.forEach(s => { owedMap[s] += perPerson; });
+                }
+            });
+
+            document.getElementById('total-twd-display').textContent = `NT$ ${Math.round(totalTwd).toLocaleString()}`;
+            document.getElementById('total-raw-breakdown').textContent =
+                `原幣累計：${fin.currency} ${totalForeignRaw.toLocaleString()} + TWD ${totalTwdRaw.toLocaleString()}`;
+
+            // 分類統計橫向進度條
+            const catBox = document.getElementById('category-stats-container');
+            const activeCats = Object.entries(catTotals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+            catBox.innerHTML = activeCats.length > 0 ? activeCats.map(([cat, val]) => {
+                const pct = totalTwd > 0 ? Math.round((val / totalTwd) * 100) : 0;
+                return `
+                <div class="space-y-1">
+                    <div class="flex justify-between text-[11px]">
+                        <span>${cat}</span>
+                        <span class="font-mono">NT$ ${Math.round(val).toLocaleString()} (${pct}%)</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+                        <div class="h-full bg-beige-accent rounded-full" style="width: ${pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('') : `<p class="text-xs text-white/60">尚無消費統計資料</p>`;
+
+            // 每人已墊付 / 應分攤 / 淨收支明細
+            const balances = fin.members.map(m => {
+                const paid = paidMap[m] || 0;
+                const owed = owedMap[m] || 0;
+                return { name: m, paid, owed, net: paid - owed };
+            });
+
+            document.getElementById('member-balance-list').innerHTML = balances.map(b => {
+                const netRound = Math.round(b.net);
+                let badge = `<span class="text-beige-muted bg-beige-bg px-2.5 py-1 rounded-lg font-mono">已結清</span>`;
+                if (netRound > 0) {
+                    badge = `<span class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-mono font-bold">+NT$ ${netRound.toLocaleString()} (應收)</span>`;
+                } else if (netRound < 0) {
+                    badge = `<span class="text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg font-mono font-bold">-NT$ ${Math.abs(netRound).toLocaleString()} (應付)</span>`;
+                }
+                return `
+                <div class="flex items-center justify-between text-xs py-2 border-b border-beige-border/60 last:border-0">
+                    <div>
+                        <span class="font-bold text-beige-text">👤 ${escapeHtml(b.name)}</span>
+                        <span class="text-[11px] text-beige-muted block mt-0.5">已墊付 NT$${Math.round(b.paid).toLocaleString()} · 應分攤 NT$${Math.round(b.owed).toLocaleString()}</span>
+                    </div>
+                    ${badge}
+                </div>`;
+            }).join('');
+
+            // 貪婪演算法計算最簡轉帳路徑
+            const transfers = computeGreedyTransfers(balances);
+            const transferBox = document.getElementById('settlement-transfers');
+            if (transfers.length === 0) {
+                transferBox.innerHTML = `<p class="text-beige-muted">目前帳目已完全平衡，無需轉帳！</p>`;
+            } else {
+                transferBox.innerHTML = transfers.map(t => `
+                    <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-beige-border">
+                        <span><strong>${escapeHtml(t.from)}</strong> ➔ 轉帳給 <strong>${escapeHtml(t.to)}</strong></span>
+                        <span class="font-mono font-bold text-beige-accent">NT$ ${t.amount.toLocaleString()}</span>
+                    </div>
+                `).join('');
+            }
+
+            // 消費明細列表
+            const expList = document.getElementById('expenses-list');
+            if (fin.expenses.length === 0) {
+                expList.innerHTML = `<div class="bg-white rounded-3xl p-6 text-center border border-beige-border text-xs text-beige-muted">點擊上方「記一筆」開始記錄旅途花費</div>`;
+            } else {
+                expList.innerHTML = fin.expenses.map(exp => {
+                    const isTwd = exp.currency === "TWD";
+                    const twdEq = isTwd ? Math.round(exp.amount) : Math.round(exp.amount * fin.rate);
+                    return `
+                    <div class="bg-white rounded-2xl p-3.5 border border-beige-border warm-shadow flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold bg-beige-accentLight text-beige-accent px-2 py-0.5 rounded-md">${escapeHtml(exp.category)}</span>
+                                <span class="text-[11px] text-beige-muted">${(exp.date || "").slice(5)}</span>
+                            </div>
+                            <h4 class="font-bold text-sm text-beige-text truncate mt-1">${escapeHtml(exp.title)}</h4>
+                            <p class="text-[11px] text-beige-muted mt-0.5">
+                                <strong>${escapeHtml(exp.payer)}</strong> 付款 · 分攤：${(exp.splitAmong || []).map(escapeHtml).join("、")}
+                            </p>
+                        </div>
+                        <div class="text-right shrink-0 flex items-center gap-2">
+                            <div>
+                                <div class="font-mono font-bold text-sm text-beige-text">${isTwd ? "NT$" : fin.currency} ${Number(exp.amount).toLocaleString()}</div>
+                                ${!isTwd ? `<div class="text-[11px] font-mono text-beige-muted">≈ NT$ ${twdEq.toLocaleString()}</div>` : ""}
+                            </div>
+                            <button onclick="deleteExpenseRecord('${exp.id}')" class="p-1.5 text-beige-muted hover:text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        function computeGreedyTransfers(balances) {
+            const debtors = balances
+                .filter(b => Math.round(b.net) < 0)
+                .map(b => ({ name: b.name, amt: Math.abs(Math.round(b.net)) }))
+                .sort((a, b) => b.amt - a.amt);
+
+            const creditors = balances
+                .filter(b => Math.round(b.net) > 0)
+                .map(b => ({ name: b.name, amt: Math.round(b.net) }))
+                .sort((a, b) => b.amt - a.amt);
+
+            const transfers = [];
+            let i = 0, j = 0;
+            while (i < debtors.length && j < creditors.length) {
+                const amount = Math.min(debtors[i].amt, creditors[j].amt);
+                if (amount > 0) {
+                    transfers.push({ from: debtors[i].name, to: creditors[j].name, amount });
+                }
+                debtors[i].amt -= amount;
+                creditors[j].amt -= amount;
+                if (debtors[i].amt === 0) i++;
+                if (creditors[j].amt === 0) j++;
+            }
+            return transfers;
+        }
+
+        window.updateFinanceConfig = function () {
+            tripData.finance.currency = document.getElementById('select-foreign-currency').value;
+            tripData.finance.rate = parseFloat(document.getElementById('input-exchange-rate').value) || 0.215;
+            saveAndSync();
+        };
+
+        window.openExpenseModal = function () {
+            recalculateDays();
+            const fin = tripData.finance;
+            document.getElementById('exp-date').value = selectedItineraryDate || computedDays[0].date;
+            document.getElementById('exp-title').value = "";
+            document.getElementById('exp-amount').value = "";
+            document.getElementById('exp-foreign-opt').textContent = fin.currency;
+
+            document.getElementById('exp-payer').innerHTML = fin.members.map(m =>
+                `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`
+            ).join('');
+
+            document.getElementById('exp-split-checkboxes').innerHTML = fin.members.map(m => `
+                <label class="flex items-center gap-1.5 bg-beige-bg border border-beige-border px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+                    <input type="checkbox" name="expSplitMember" value="${escapeHtml(m)}" checked class="accent-[#B08968]">
+                    <span>${escapeHtml(m)}</span>
+                </label>
+            `).join('');
+
+            openModal('modal-expense');
+        };
+
+        window.saveExpenseRecord = function (e) {
+            e.preventDefault();
+            const selectedSplitters = Array.from(document.querySelectorAll('input[name="expSplitMember"]:checked')).map(cb => cb.value);
+            if (selectedSplitters.length === 0) {
+                showToast("⚠️ 請至少勾選一位分攤對象");
+                return;
+            }
+            tripData.finance.expenses.unshift({
+                id: "e_" + Date.now(),
+                date: document.getElementById('exp-date').value,
+                category: document.getElementById('exp-cat').value,
+                title: document.getElementById('exp-title').value.trim(),
+                amount: parseFloat(document.getElementById('exp-amount').value),
+                currency: document.getElementById('exp-currency').value,
+                payer: document.getElementById('exp-payer').value,
+                splitAmong: selectedSplitters
+            });
+            closeModal('modal-expense');
+            saveAndSync();
+            showToast("💰 已新增花費並自動重算分帳");
+        };
+
+        window.deleteExpenseRecord = function (id) {
+            tripData.finance.expenses = tripData.finance.expenses.filter(e => e.id !== id);
+            saveAndSync();
+            showToast("已刪除花費紀錄");
+        };
+
+        window.openMemberModal = function () {
+            renderMembersEditList();
+            openModal('modal-members');
+        };
+
+        function renderMembersEditList() {
+            document.getElementById('members-edit-list').innerHTML = tripData.finance.members.map((m, idx) => `
+                <div class="flex items-center justify-between bg-beige-bg px-3.5 py-2.5 rounded-xl border border-beige-border text-xs">
+                    <span class="font-bold">👤 ${escapeHtml(m)}</span>
+                    ${tripData.finance.members.length > 1
+                        ? `<button onclick="removeFinanceMember(${idx})" class="text-rose-500 font-semibold">移除</button>`
+                        : `<span class="text-beige-muted">至少需1人</span>`}
+                </div>
+            `).join('');
+        }
+
+        window.addFinanceMember = function () {
+            const input = document.getElementById('input-new-member');
+            const name = input.value.trim();
+            if (!name) return;
+            if (tripData.finance.members.includes(name)) {
+                showToast("⚠️ 旅伴名稱已存在");
+                return;
+            }
+            tripData.finance.members.push(name);
+            input.value = "";
+            renderMembersEditList();
+            saveAndSync();
+        };
+
+        window.removeFinanceMember = function (idx) {
+            tripData.finance.members.splice(idx, 1);
+            renderMembersEditList();
+            saveAndSync();
+        };
+
+        window.copySettlementSummary = function () {
+            const fin = tripData.finance;
+            const paidMap = {};
+            const owedMap = {};
+            fin.members.forEach(m => { paidMap[m] = 0; owedMap[m] = 0; });
+            let totalTwd = 0;
+
+            fin.expenses.forEach(exp => {
+                const amt = Number(exp.amount) || 0;
+                const twdVal = exp.currency === "TWD" ? amt : amt * (Number(fin.rate) || 0);
+                totalTwd += twdVal;
+                if (paidMap[exp.payer] !== undefined) paidMap[exp.payer] += twdVal;
+                const splitList = (exp.splitAmong || fin.members).filter(s => owedMap[s] !== undefined);
+                if (splitList.length > 0) {
+                    const share = twdVal / splitList.length;
+                    splitList.forEach(s => owedMap[s] += share);
+                }
+            });
+
+            const balances = fin.members.map(m => ({ name: m, net: paidMap[m] - owedMap[m] }));
+            const transfers = computeGreedyTransfers(balances);
+
+            let text = `✈️ 【${tripData.title}】分帳結算明細\n`;
+            text += `總支出：NT$ ${Math.round(totalTwd).toLocaleString()} (匯率 ${fin.rate})\n`;
+            text += `------------------------\n`;
+            if (transfers.length === 0) {
+                text += `目前大家帳目已完全結清！\n`;
+            } else {
+                transfers.forEach(t => {
+                    text += `👉 ${t.from} ➔ 轉帳給 ${t.to}：NT$ ${t.amount.toLocaleString()}\n`;
+                });
+            }
+
+            copyTextToClipboard(text);
+            showToast("📋 已複製分帳明細，可直接貼到 LINE 群組！");
+        };
+
+        // 6. 分頁 6：行前準備（可勾選清單）
+        function renderChecklistTab() {
+            const total = tripData.checklist.length;
+            const doneCount = tripData.checklist.filter(i => i.done).length;
+            const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+            document.getElementById('checklist-progress-text').textContent = `已完成 ${doneCount} / ${total} 項 (${pct}%)`;
+            document.getElementById('checklist-progress-bar').style.width = `${pct}%`;
+
+            const categories = ["證件與財務", "衣物穿搭", "電子與網路", "個人藥品與雜物"];
+            const container = document.getElementById('checklist-container');
+
+            container.innerHTML = categories.map(cat => {
+                const items = tripData.checklist.filter(i => i.category === cat);
+                if (items.length === 0) return "";
+                return `
+                <div class="bg-white rounded-3xl p-4 border border-beige-border warm-shadow space-y-1.5">
+                    <h3 class="font-bold text-xs text-beige-accent tracking-wider px-1">${cat}</h3>
+                    <div class="divide-y divide-beige-border/50">
+                        ${items.map(item => `
+                        <div class="py-2.5 flex items-center justify-between gap-2">
+                            <label class="flex items-center gap-3 flex-1 cursor-pointer select-none">
+                                <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleChecklistDone('${item.id}')"
+                                    class="w-4 h-4 rounded accent-[#B08968] shrink-0">
+                                <span class="text-xs font-medium transition ${item.done ? "line-through text-beige-muted" : "text-beige-text"}">${escapeHtml(item.text)}</span>
+                            </label>
+                            <button onclick="deleteChecklistItem('${item.id}')" class="text-beige-muted hover:text-rose-500 p-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                        </div>`).join('')}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        window.addSingleChecklistItem = function (e) {
+            e.preventDefault();
+            const cat = document.getElementById('checklist-cat-select').value;
+            const input = document.getElementById('checklist-new-input');
+            const text = input.value.trim();
+            if (!text) return;
+            tripData.checklist.push({ id: "ck_" + Date.now(), category: cat, text, done: false });
+            input.value = "";
+            saveAndSync();
+        };
+
+        window.toggleChecklistDone = function (id) {
+            const item = tripData.checklist.find(i => i.id === id);
+            if (item) {
+                item.done = !item.done;
+                saveAndSync();
+            }
+        };
+
+        window.deleteChecklistItem = function (id) {
+            tripData.checklist = tripData.checklist.filter(i => i.id !== id);
+            saveAndSync();
+        };
+
+        window.openBulkChecklistModal = function () {
+            document.getElementById('bulk-textarea').value = "";
+            openModal('modal-bulk-checklist');
+        };
+
+        window.importBulkChecklistText = function () {
+            const cat = document.getElementById('bulk-cat-select').value;
+            const lines = document.getElementById('bulk-textarea').value
+                .split('\n')
+                .map(l => l.trim())
+                .filter(l => l.length > 0);
+
+            if (lines.length === 0) {
+                showToast("⚠️ 請貼上至少一行文字");
+                return;
+            }
+            lines.forEach((line, i) => {
+                tripData.checklist.push({
+                    id: `ck_${Date.now()}_${i}`,
+                    category: cat,
+                    text: line,
+                    done: false
+                });
+            });
+            closeModal('modal-bulk-checklist');
+            saveAndSync();
+            showToast(`✅ 已成功匯入 ${lines.length} 個勾選項目！`);
+        };
+
+        // =========================================================================
+        // 導覽切換與通用工具函式
+        // =========================================================================
+        window.switchTab = function (tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.remove('text-beige-muted');
+                    btn.classList.add('text-beige-accent');
+                } else {
+                    btn.classList.remove('text-beige-accent');
+                    btn.classList.add('text-beige-muted');
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.openModal = function (id) {
+            document.getElementById(id).classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeModal = function (id) {
+            document.getElementById(id).classList.add('hidden');
+        };
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = "bg-beige-text text-white text-xs font-medium px-4 py-3 rounded-2xl shadow-lg text-center animate-fade-in";
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = "0";
+                el.style.transition = "opacity 0.3s";
+                setTimeout(() => el.remove(), 300);
+            }, 2600);
+        }
+
+        function copyTextToClipboard(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+            } catch (e) {
+                console.error("複製失敗", e);
+            }
+            document.body.removeChild(ta);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        // 啟動應用程式
+        window.addEventListener('DOMContentLoaded', () => {
+            initStorageAndSync();
+        });
+    </script>
+</body>
+</html>
